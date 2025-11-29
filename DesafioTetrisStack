@@ -1,0 +1,359 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <time.h> 
+
+// --- Constantes de Capacidade ---
+#define MAX_FILA 5   // Capacidade máxima da Fila Circular (Next Queue)
+#define MAX_PILHA 3  // Capacidade máxima da Pilha Linear (Hold)
+#define NUM_TROCA_BLOCO 3 // Número de peças envolvidas na Troca Múltipla
+
+// --- Estrutura de Dados da Peça ---
+typedef struct {
+    char nome; // Tipo da peça ('I', 'O', 'T', 'L', etc.)
+    int id;    // Identificador único de criação
+} Peca;
+
+// --- Variáveis Globais de Controle ---
+int contadorId = 0; // Contador global para gerar IDs únicos das peças
+
+// --- Fila Circular (Next Queue) ---
+Peca fila[MAX_FILA]; // Array para a fila
+int frente = 0;      // Índice da frente (próxima a sair)
+int tras = 0;        // Índice do fim (próxima a entrar)
+int tamanhoFila = 0; // Contador de elementos
+
+// --- Pilha Linear (Hold/Reserva) ---
+Peca pilha[MAX_PILHA]; // Array para a pilha
+int topo = -1;         // Índice do topo (-1 indica pilha vazia)
+
+// --- Protótipos de Funções (para modularização) ---
+Peca gerarPeca();
+// Funções da Fila
+int estaCheiaFila();
+int estaVaziaFila();
+void enqueue(Peca p);
+Peca dequeue();
+void exibirFila();
+// Funções da Pilha
+int estaCheiaPilha();
+int estaVaziaPilha();
+void push(Peca p);
+Peca pop();
+void exibirPilha();
+// Funções de Ação e Inicialização
+void inicializarEstruturas();
+void jogarPeca();
+void reservarPeca();
+void usarPecaReservada();
+void trocarPecaAtual();
+void trocaMultipla();
+void exibirEstadoAtual();
+void exibirMenu();
+
+// ------------------------------------
+// --- Implementação das Funções Base ---
+// ------------------------------------
+
+Peca gerarPeca() {
+    Peca p;
+    char tipos[] = {'I', 'O', 'T', 'L', 'J', 'S', 'Z'};
+    int numTipos = sizeof(tipos) / sizeof(tipos[0]);
+    
+    p.nome = tipos[rand() % numTipos];
+    p.id = contadorId++;
+    
+    return p;
+}
+
+// --- Funções da Fila Circular ---
+
+int estaCheiaFila() { return tamanhoFila == MAX_FILA; }
+int estaVaziaFila() { return tamanhoFila == 0; }
+
+void enqueue(Peca p) {
+    if (estaCheiaFila()) return; 
+    
+    fila[tras] = p;
+    tras = (tras + 1) % MAX_FILA; 
+    tamanhoFila++;
+}
+
+Peca dequeue() {
+    if (estaVaziaFila()) {
+        return (Peca){.nome = ' ', .id = -1};
+    }
+    
+    Peca pecaRemovida = fila[frente];
+    frente = (frente + 1) % MAX_FILA; 
+    tamanhoFila--;
+    
+    return pecaRemovida;
+}
+
+void exibirFila() {
+    printf("Fila de peças (Frente -> Fim): ");
+    
+    if (estaVaziaFila()) {
+        printf("[VAZIA]\n");
+        return;
+    }
+    
+    // Percorre a fila usando o tamanho e o índice inicial
+    int i = frente;
+    int count = 0;
+    while (count < tamanhoFila) {
+        printf("[%c %d] ", fila[i].nome, fila[i].id);
+        i = (i + 1) % MAX_FILA;
+        count++;
+    }
+    printf("(Tamanho: %d/%d)\n", tamanhoFila, MAX_FILA);
+}
+
+// --- Funções da Pilha Linear ---
+
+int estaCheiaPilha() { return topo == MAX_PILHA - 1; }
+int estaVaziaPilha() { return topo == -1; }
+
+void push(Peca p) {
+    if (estaCheiaPilha()) return;
+    
+    topo++;
+    pilha[topo] = p;
+}
+
+Peca pop() {
+    if (estaVaziaPilha()) {
+        return (Peca){.nome = ' ', .id = -1};
+    }
+    
+    Peca pecaRemovida = pilha[topo];
+    topo--;
+    return pecaRemovida;
+}
+
+void exibirPilha() {
+    printf("Pilha de reserva (Topo -> Base): ");
+    
+    if (estaVaziaPilha()) {
+        printf("[VAZIA]\n");
+        return;
+    }
+    
+    // Percorre a pilha do topo até a base
+    for (int i = topo; i >= 0; i--) {
+        printf("[%c %d] ", pilha[i].nome, pilha[i].id);
+    }
+    printf("(Tamanho: %d/%d)\n", topo + 1, MAX_PILHA);
+}
+
+// ------------------------------------
+// --- Implementação das Ações do Jogo ---
+// ------------------------------------
+
+void inicializarEstruturas() {
+    printf("---  ByteBros Tetris Stack: Gerenciamento Avançado de Peças ---\n");
+    srand(time(NULL)); 
+    
+    // Preenche a fila completamente (5 peças)
+    while (!estaCheiaFila()) {
+        enqueue(gerarPeca());
+    }
+    printf("Fila de peças futuras inicializada com %d peças.\n", MAX_FILA);
+    printf("Pilha de reserva inicializada (Capacidade: %d).\n\n", MAX_PILHA);
+}
+
+void jogarPeca() {
+    if (estaVaziaFila()) {
+        printf("\n ERRO: A fila está **vazia**! Nenhuma peça para jogar.\n");
+        return;
+    }
+    
+    Peca pecaJogada = dequeue();
+    printf("\n Ação 1: Peça **[%c %d]** removida da fila (jogada).\n", pecaJogada.nome, pecaJogada.id);
+    
+    // REQUISITO: Adiciona uma nova peça ao final da fila para mantê-la cheia.
+    enqueue(gerarPeca());
+    printf("   -> Nova peça **[%c %d]** gerada e adicionada ao final da fila.\n", fila[(tras - 1 + MAX_FILA) % MAX_FILA].nome, fila[(tras - 1 + MAX_FILA) % MAX_FILA].id);
+}
+
+void reservarPeca() {
+    if (estaVaziaFila()) {
+        printf("\n ERRO: A fila está **vazia**! Nenhuma peça para reservar.\n");
+        return;
+    }
+    
+    if (estaCheiaPilha()) {
+        printf("\n ERRO: A pilha de reserva está **cheia**! Use ou remova uma peça reservada antes.\n");
+        return;
+    }
+    
+    Peca pecaReservada = dequeue();
+    push(pecaReservada);
+    
+    printf("\n Ação 2: Peça **[%c %d]** movida da fila para a reserva.\n", pecaReservada.nome, pecaReservada.id);
+    
+    // REQUISITO: Adiciona uma nova peça ao final da fila.
+    enqueue(gerarPeca());
+    printf("   -> Nova peça **[%c %d]** gerada e adicionada ao final da fila.\n", fila[(tras - 1 + MAX_FILA) % MAX_FILA].nome, fila[(tras - 1 + MAX_FILA) % MAX_FILA].id);
+}
+
+void usarPecaReservada() {
+    if (estaVaziaPilha()) {
+        printf("\n ERRO: A pilha de reserva está **vazia**! Nenhuma peça para usar.\n");
+        return;
+    }
+    
+    Peca pecaUsada = pop();
+    
+    printf("\n Ação 3: Peça **[%c %d]** removida da reserva (usada).\n", pecaUsada.nome, pecaUsada.id);
+    
+    // REQUISITO: Adiciona uma nova peça ao final da fila.
+    enqueue(gerarPeca());
+    printf("   -> Nova peça **[%c %d]** gerada e adicionada ao final da fila.\n", fila[(tras - 1 + MAX_FILA) % MAX_FILA].nome, fila[(tras - 1 + MAX_FILA) % MAX_FILA].id);
+}
+
+/**
+ * @brief Substitui a peça da frente da fila com o topo da pilha.
+ * Requer que ambas as estruturas tenham pelo menos uma peça.
+ */
+void trocarPecaAtual() {
+    if (estaVaziaFila()) {
+        printf("\n ERRO: A fila está **vazia**! Não é possível realizar a troca.\n");
+        return;
+    }
+    
+    if (estaVaziaPilha()) {
+        printf("\n ERRO: A pilha está **vazia**! Não é possível realizar a troca.\n");
+        return;
+    }
+    
+    // A peça da frente da fila está no índice 'frente'.
+    // A peça do topo da pilha está no índice 'topo'.
+    
+    // 1. Armazena as peças a serem trocadas
+    Peca pecaFrente = fila[frente];
+    Peca pecaTopo = pilha[topo];
+    
+    // 2. Realiza a troca nos arrays
+    fila[frente] = pecaTopo;
+    pilha[topo] = pecaFrente;
+    
+    printf("\n Ação 4: Troca realizada! Peça da fila **[%c %d]** trocada com a peça da reserva **[%c %d]**.\n", 
+           pecaFrente.nome, pecaFrente.id, pecaTopo.nome, pecaTopo.id);
+    
+    // Troca de peças não é considerada remoção/envio, portanto,
+    // a fila *não* é reabastecida com uma peça nova. O tamanho da fila e pilha permanece inalterado.
+}
+
+/**
+ * @brief Alterna as N primeiras peças da fila com as N peças da pilha.
+ * Requer que ambas as estruturas tenham pelo menos N peças (N=3).
+ */
+void trocaMultipla() {
+    int N = NUM_TROCA_BLOCO; // N = 3
+    
+    if (tamanhoFila < N) {
+        printf("\n ERRO: A fila não tem %d peças (tem %d). Troca múltipla cancelada.\n", N, tamanhoFila);
+        return;
+    }
+    
+    if (topo + 1 < N) {
+        printf("\n ERRO: A pilha não tem %d peças (tem %d). Troca múltipla cancelada.\n", N, topo + 1);
+        return;
+    }
+    
+    // A troca é realizada diretamente nos arrays, aproveitando a natureza LIFO da pilha
+    // e a natureza FIFO da fila (onde as peças a serem trocadas são as N próximas).
+    
+    printf("\n Ação 5: Iniciando Troca Múltipla de %d peças...\n", N);
+    
+    for (int i = 0; i < N; i++) {
+        // Índice da i-ésima peça na fila (circular)
+        int idxFila = (frente + i) % MAX_FILA;
+        // Índice da i-ésima peça na pilha (da base para o topo: 0, 1, 2)
+        int idxPilha = i; 
+        
+        // Armazena temporariamente a peça da fila
+        Peca tempPecaFila = fila[idxFila];
+        
+        // 1. Peça da Pilha (i) vai para a Fila (i)
+        fila[idxFila] = pilha[idxPilha];
+        
+        // 2. Peça da Fila (i) vai para a Pilha (i)
+        pilha[idxPilha] = tempPecaFila;
+    }
+    
+    printf(" Troca realizada: As %d primeiras peças da fila alternaram com as %d peças da pilha.\n", N, N);
+}
+
+void exibirEstadoAtual() {
+    printf("\n===========================================================\n");
+    printf("             ESTADO ATUAL DO GERENCIAMENTO DE PEÇAS\n");
+    printf("===========================================================\n");
+    exibirFila();
+    exibirPilha();
+    printf("===========================================================\n");
+}
+
+void exibirMenu() {
+    printf("\nOpções disponíveis:\n");
+    printf("Código | Ação\n");
+    printf("-------|---------------------------------------------------\n");
+    printf("  1    | Jogar peça da frente da fila (Dequeue)\n");
+    printf("  2    | Enviar peça da fila para a pilha de reserva (Push)\n");
+    printf("  3    | Usar peça da pilha de reserva (Pop)\n");
+    printf("  4    | Trocar peça da frente da fila com o topo da pilha\n");
+    printf("  5    | Trocar os %d primeiros da fila com as %d peças da pilha\n", NUM_TROCA_BLOCO, NUM_TROCA_BLOCO);
+    printf("  0    | Sair\n");
+    printf("-----------------------------------------------------------\n");
+    printf("Opção escolhida: ");
+}
+
+// ------------------------------------
+// --- Função Principal (Main) ---
+// ------------------------------------
+int main() {
+    int opcao;
+    
+    inicializarEstruturas();
+    exibirEstadoAtual(); 
+    
+    do {
+        exibirMenu();
+        if (scanf("%d", &opcao) != 1) {
+            while (getchar() != '\n');
+            opcao = -1;
+        }
+        
+        switch (opcao) {
+            case 1:
+                jogarPeca();
+                break;
+            case 2:
+                reservarPeca();
+                break;
+            case 3:
+                usarPecaReservada();
+                break;
+            case 4:
+                trocarPecaAtual();
+                break;
+            case 5:
+                trocaMultipla();
+                break;
+            case 0:
+                printf("\n Encerrando o Gerenciador de Peças. Programa finalizado.\n");
+                break;
+            default:
+                printf("\nOpção **%d** inválida. Tente novamente.\n", opcao);
+        }
+        
+        // Exibe o estado da fila e da pilha após cada ação válida (exceto ao sair)
+        if (opcao > 0 && opcao < 6) {
+            exibirEstadoAtual();
+        }
+        
+    } while (opcao != 0);
+    
+    return 0;
+}
